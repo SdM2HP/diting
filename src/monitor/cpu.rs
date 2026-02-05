@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::monitor::model::CpuMetrics;
+use crate::utils::format_percent;
 use sysinfo::System;
 use tracing::warn;
 
@@ -12,7 +13,7 @@ pub fn check(sys: &System, config: &Config) -> CpuMetrics {
 
     // 如果超过阈值，记录警告日志
     if global_usage > config.cpu_threshold {
-        warn!("CPU usage high: {:.2}%", global_usage);
+        warn!("CPU usage high: {}", format_percent(global_usage));
     }
 
     let cores_usage: Vec<f32> = sys.cpus().iter().map(|cpu| cpu.cpu_usage()).collect();

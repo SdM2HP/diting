@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::monitor::model::ProcessMetrics;
+use crate::utils::{format_bytes, format_percent};
 use sysinfo::System;
 use tracing::warn;
 
@@ -14,8 +15,10 @@ pub fn check(sys: &System, config: &Config, total_mem_mb: f32) -> Vec<ProcessMet
     for (pid, process) in sys.processes() {
         // 获取进程 CPU 使用率 (可能超过 100%，如果是多核)
         let cpu = process.cpu_usage();
+        // 获取进程内存占用
+        let mem_bytes = process.memory();
         // 获取进程内存占用 (MB)
-        let mem_mb = process.memory() as f32 / 1024.0;
+        let mem_mb = mem_bytes as f32 / 1024.0 / 1024.0;
         
         // 计算进程内存占用百分比
         let mem_percent = if total_mem_mb > 0.0 {
@@ -34,21 +37,21 @@ pub fn check(sys: &System, config: &Config, total_mem_mb: f32) -> Vec<ProcessMet
         // 检查 CPU 阈值
         if cpu > config.cpu_threshold {
             warn!(
-                "Process CPU high: pid={} name={} cpu={:.2}%",
+                "Process CPU high: pid={} name={} cpu={}",
                 pid.as_u32(),
                 name,
-                cpu
+                format_percent(cpu)
             );
         }
 
         // 检查内存阈值
         if mem_percent > config.mem_threshold {
             warn!(
-                "Process memory high: pid={} name={} mem={:.2} MB ({:.2}%)",
+                "Process memory high: pid={} name={} mem={} ({})",
                 pid.as_u32(),
                 name,
-                mem_mb,
-                mem_percent
+                format_bytes(mem_bytes),
+                format_percent(mem_percent)
             );
         }
 
@@ -56,7 +59,7 @@ pub fn check(sys: &System, config: &Config, total_mem_mb: f32) -> Vec<ProcessMet
             pid: pid.as_u32(),
             name: name.to_string(),
             cpu_usage: cpu,
-            mem_usage: process.memory(),
+            mem_usage: mem_bytes,
         });
     }
 

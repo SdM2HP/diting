@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::monitor::model::{MemoryMetrics, SwapMetrics};
+use crate::utils::{format_bytes, format_percent};
 use sysinfo::System;
 use tracing::{warn, info};
 
@@ -26,15 +27,15 @@ pub fn check(sys: &System, config: &Config) -> (MemoryMetrics, SwapMetrics) {
 
     if total_mem > 0 {
         info!(
-            "Memory: {:.2}% (Used: {:.2} MB, Free: {:.2} MB, Total: {:.2} MB)",
-            mem_percent,
-            used_mem as f32 / 1024.0 / 1024.0,
-            free_mem as f32 / 1024.0 / 1024.0,
-            total_mem as f32 / 1024.0 / 1024.0
+            "Memory: {} (Used: {}, Free: {}, Total: {})",
+            format_percent(mem_percent),
+            format_bytes(used_mem),
+            format_bytes(free_mem),
+            format_bytes(total_mem)
         );
 
         if mem_percent > config.mem_threshold {
-            warn!("Memory usage high: {:.2}%", mem_percent);
+            warn!("Memory usage high: {}", format_percent(mem_percent));
         }
     }
 
@@ -47,15 +48,15 @@ pub fn check(sys: &System, config: &Config) -> (MemoryMetrics, SwapMetrics) {
 
     if total_swap > 0 {
         info!(
-            "Swap: {:.2}% (Used: {:.2} MB, Free: {:.2} MB, Total: {:.2} MB)",
-            swap_percent,
-            used_swap as f32 / 1024.0 / 1024.0,
-            free_swap as f32 / 1024.0 / 1024.0,
-            total_swap as f32 / 1024.0 / 1024.0
+            "Swap: {} (Used: {}, Free: {}, Total: {})",
+            format_percent(swap_percent),
+            format_bytes(used_swap),
+            format_bytes(free_swap),
+            format_bytes(total_swap)
         );
 
         if swap_percent > config.swap_threshold {
-            warn!("Swap usage high: {:.2}%", swap_percent);
+            warn!("Swap usage high: {}", format_percent(swap_percent));
         }
     } else {
         info!("Swap: Not available or not enabled");

@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::monitor::model::DiskMetrics;
+use crate::utils::{format_bytes, format_percent};
 use sysinfo::Disks;
 use tracing::warn;
 
@@ -31,9 +32,11 @@ pub fn check(config: &Config) -> Vec<DiskMetrics> {
         // 如果超过阈值，记录警告日志
         if used_percent > config.disk_threshold {
             warn!(
-                "Disk usage high: {} {:.2}%",
+                "Disk usage high: {} {} (Used: {}, Total: {})",
                 disk.mount_point().to_string_lossy(),
-                used_percent
+                format_percent(used_percent),
+                format_bytes(used),
+                format_bytes(total)
             );
         }
 

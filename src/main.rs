@@ -2,6 +2,7 @@ mod config;
 mod logger;
 mod monitor;
 mod api;
+mod utils;
 
 use anyhow::Result;
 use config::Config;
