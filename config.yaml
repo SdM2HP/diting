@@ -1,0 +1,19 @@
+# Server Monitoring Configuration
+
+# CPU usage threshold in percentage
+cpu_threshold: 10.0
+
+# Memory usage threshold in percentage
+mem_threshold: 10.0
+
+# Disk usage threshold in percentage
+disk_threshold: 10.0
+
+# Check interval in seconds
+interval: 10
+
+# Log directory
+log_dir: "logs"
+
+# Log file name (rotated daily)
+log_file: "monitor.log"
