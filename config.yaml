@@ -26,3 +26,12 @@ log_dir: "logs"
 
 # Log file name (rotated daily)
 log_file: "monitor.log"
+
+# Console log level (trace, debug, info, warn, error)
+log_level_console: "info"
+
+# File log level (trace, debug, info, warn, error)
+log_level_file: "warn"
+
+# HTTP server port
+http_port: 3000

@@ -1,4 +1,5 @@
 use crate::config::Config;
+use crate::monitor::model::NetworkMetrics;
 use netstat2::{get_sockets_info, AddressFamilyFlags, ProtocolFlags, TcpState};
 use tracing::{warn, info};
 use std::collections::HashMap;
@@ -6,7 +7,7 @@ use std::collections::HashMap;
 /// 检查网络连接状态
 /// 
 /// 统计 TCP 和 UDP 的连接数，并按状态（LISTEN, ESTABLISHED, TIME_WAIT 等）分类
-pub fn check(config: &Config) {
+pub fn check(config: &Config) -> NetworkMetrics {
     // 获取 TCP 和 UDP 的 IPv4 和 IPv6 套接字信息
     let af_flags = AddressFamilyFlags::IPV4 | AddressFamilyFlags::IPV6;
     let proto_flags = ProtocolFlags::TCP | ProtocolFlags::UDP;
@@ -15,7 +16,13 @@ pub fn check(config: &Config) {
         Ok(sockets) => sockets,
         Err(e) => {
             warn!("Failed to get socket info: {}", e);
-            return;
+            // Return empty metrics on error
+            return NetworkMetrics {
+                tcp_count: 0,
+                udp_count: 0,
+                total_conn: 0,
+                state_counts: HashMap::new(),
+            };
         }
     };
 
@@ -63,5 +70,12 @@ pub fn check(config: &Config) {
             "Network connection count high: {} (threshold: {})",
             total_conn, config.net_conn_threshold
         );
+    }
+
+    NetworkMetrics {
+        tcp_count,
+        udp_count,
+        total_conn,
+        state_counts,
     }
 }

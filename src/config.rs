@@ -24,6 +24,12 @@ pub struct Config {
     pub process_count_threshold: u32,
     /// 网络连接数阈值 (0 表示不限制)
     pub net_conn_threshold: u32,
+    /// 控制台日志级别 (trace, debug, info, warn, error)
+    pub log_level_console: String,
+    /// 文件日志级别 (trace, debug, info, warn, error)
+    pub log_level_file: String,
+    /// HTTP 服务端口
+    pub http_port: u16,
 }
 
 impl Config {
@@ -42,6 +48,9 @@ impl Config {
             .set_default("log_file", "server_alert.log")?
             .set_default("process_count_threshold", 0)?
             .set_default("net_conn_threshold", 0)?
+            .set_default("log_level_console", "info")?
+            .set_default("log_level_file", "info")?
+            .set_default("http_port", 3000)?
             // 添加配置文件 (如果存在)
             // 支持 config.json, config.toml, config.yaml, config.ini 等
             .add_source(File::with_name("config").required(false))

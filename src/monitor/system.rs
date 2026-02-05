@@ -1,11 +1,12 @@
 use crate::config::Config;
+use crate::monitor::model::SystemMetrics;
 use sysinfo::System;
 use tracing::{warn, info};
 
 /// 检查系统级指标
 /// 
 /// 包括进程总数、文件描述符 (FD) 总数（部分系统支持）
-pub fn check(sys: &System, config: &Config) {
+pub fn check(sys: &System, config: &Config) -> SystemMetrics {
     // 获取当前运行的进程总数
     let process_count = sys.processes().len();
 
@@ -18,19 +19,17 @@ pub fn check(sys: &System, config: &Config) {
         );
     }
     
-    // 注意: sysinfo 目前不直接提供系统全局的 FD 使用数。
-    // 在 Linux 上通常读取 /proc/sys/fs/file-nr。
-    // 在 macOS 上通常使用 sysctl kern.num_files。
-    // 这里我们尝试模拟 Linux 的行为，如果失败则在 macOS 上使用 sysctl。
-    
+    // 获取 FD 数量
+    let mut fd_count = 0;
+
     #[cfg(target_os = "linux")]
     {
         use std::fs;
         if let Ok(contents) = fs::read_to_string("/proc/sys/fs/file-nr") {
             let parts: Vec<&str> = contents.split_whitespace().collect();
             if parts.len() >= 1 {
-                if let Ok(used_fds) = parts[0].parse::<u64>() {
-                     info!("System Open FDs: {}", used_fds);
+                if let Ok(used_fds) = parts[0].parse::<usize>() {
+                    fd_count = used_fds;
                 }
             }
         }
@@ -48,10 +47,19 @@ pub fn check(sys: &System, config: &Config) {
             let output_str = String::from_utf8_lossy(&output.stdout);
             // 输出格式通常为: kern.num_files: 1234
             if let Some(val_str) = output_str.split(": ").nth(1) {
-                if let Ok(used_fds) = val_str.trim().parse::<u64>() {
-                    info!("System Open FDs: {}", used_fds);
+                if let Ok(used_fds) = val_str.trim().parse::<usize>() {
+                    fd_count = used_fds;
                 }
             }
         }
+    }
+
+    if fd_count > 0 {
+        info!("System Open FDs: {}", fd_count);
+    }
+
+    SystemMetrics {
+        process_count,
+        fd_count,
     }
 }

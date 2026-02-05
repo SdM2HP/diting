@@ -1,11 +1,11 @@
 # Diting (谛听) - 服务器监控工具
 
-Diting 是一个基于 Rust 编写的轻量级服务器资源监控工具。它能够实时监控服务器的 CPU、内存、Swap、磁盘、网络连接以及进程使用情况，并在资源使用超过预设阈值时记录日志报警。
+Diting 是一个基于 Rust 编写的轻量级服务器资源监控工具。它能够实时监控服务器的 CPU、内存、Swap、磁盘、网络连接以及进程使用情况，并在资源使用超过预设阈值时记录日志报警。同时，它提供了一个 HTTP 接口，用于获取实时的监控数据。
 
 ## ✨ 功能特性
 
 *   **多维度监控**：
-    *   **CPU**: 监控全局 CPU 使用率。
+    *   **CPU**: 监控全局 CPU 使用率及各核心使用率。
     *   **内存**: 监控物理内存使用率、已用量和剩余量。
     *   **Swap**: 监控交换分区使用率。
     *   **磁盘**: 监控各个挂载点的磁盘空间使用率。
@@ -15,11 +15,14 @@ Diting 是一个基于 Rust 编写的轻量级服务器资源监控工具。它�
     *   **系统**:
         *   监控系统进程总数。
         *   监控系统打开的文件描述符 (FD) 总数。
-    *   **进程**: 识别高 CPU 或高内存占用的具体进程。
+    *   **进程**: 识别高 CPU 或高内存占用的具体进程（Top 20）。
+*   **HTTP API**:
+    *   提供 `/metrics` 接口，返回 JSON 格式的实时监控数据，方便集成到其他仪表盘或系统。
 *   **灵活配置**：
     *   支持多种配置文件格式（YAML, JSON, TOML, INI 等）。
     *   支持环境变量覆盖配置，便于容器化部署。
     *   支持多环境配置（如 `config.development.yaml`）。
+    *   **支持分别配置控制台和文件的日志级别**。
 *   **结构化日志**：
     *   使用 `tracing` 生态系统。
     *   支持日志文件按天自动轮转（Rolling File Appender）。
@@ -27,6 +30,7 @@ Diting 是一个基于 Rust 编写的轻量级服务器资源监控工具。它�
 *   **高性能**：
     *   基于 `sysinfo` 和 `netstat2` 高效获取系统信息。
     *   复用系统上下文，最小化资源开销。
+    *   HTTP 服务基于 `axum` 和 `tokio`，高并发且非阻塞。
 
 ## 📂 目录结构
 
@@ -35,11 +39,13 @@ diting/
 ├── config.yaml          # 默认配置文件
 ├── logs/                # 日志文件输出目录
 ├── src/
-│   ├── main.rs          # 程序入口
+│   ├── main.rs          # 程序入口 (Tokio Runtime)
+│   ├── api.rs           # HTTP 服务接口实现
 │   ├── config.rs        # 配置加载模块 (基于 config-rs)
 │   ├── logger.rs        # 日志初始化模块 (基于 tracing)
 │   └── monitor/         # 监控核心逻辑
 │       ├── mod.rs       # Monitor 结构体与调度
+│       ├── model.rs     # 监控数据结构定义 (DTOs)
 │       ├── cpu.rs       # CPU 检查逻辑
 │       ├── memory.rs    # 内存和 Swap 检查逻辑
 │       ├── disk.rs      # 磁盘检查逻辑
@@ -68,6 +74,55 @@ cargo run
 ```bash
 cargo build --release
 ./target/release/diting
+```
+
+## 🌐 HTTP API
+
+程序启动后，默认在 3000 端口提供 HTTP 服务。
+
+*   **获取监控数据**: `GET http://localhost:3000/metrics`
+*   **响应格式**: JSON
+
+**示例响应**:
+
+```json
+{
+  "cpu": {
+    "global_usage": 12.5,
+    "cores_usage": [10.0, 15.0, 12.0, 13.0]
+  },
+  "memory": {
+    "total": 17179869184,
+    "used": 8589934592,
+    "free": 8589934592,
+    "used_percent": 50.0
+  },
+  "swap": { ... },
+  "disk": [ ... ],
+  "network": {
+    "tcp_count": 50,
+    "udp_count": 10,
+    "total_conn": 60,
+    "state_counts": {
+      "ESTABLISHED": 20,
+      "LISTEN": 10,
+      "TIME_WAIT": 5
+    }
+  },
+  "system": {
+    "process_count": 300,
+    "fd_count": 1200
+  },
+  "top_processes": [
+    {
+      "pid": 1234,
+      "name": "code",
+      "cpu_usage": 5.2,
+      "mem_usage": 104857600
+    },
+    ...
+  ]
+}
 ```
 
 ## ⚙️ 配置说明
@@ -99,36 +154,15 @@ interval: 10
 # 日志目录
 log_dir: "logs"
 
-# 日志文件名 (会自动添加日期后缀)
-log_file: "server_alert.log"
+# 日志文件名 (按天轮转)
+log_file: "monitor.log"
+
+# 控制台日志级别 (trace, debug, info, warn, error)
+log_level_console: "info"
+
+# 文件日志级别 (trace, debug, info, warn, error)
+log_level_file: "info"
+
+# HTTP 服务端口
+http_port: 3000
 ```
-
-### 环境变量覆盖
-
-你可以通过环境变量覆盖默认配置（前缀 `APP_`）：
-
-```bash
-# 临时修改检查间隔为 5 秒，CPU 阈值为 90%
-APP_INTERVAL=5 APP_CPU_THRESHOLD=90 cargo run
-```
-
-## 📝 日志
-
-日志文件默认保存在 `logs/` 目录下，文件名为 `server_alert.log.YYYY-MM-DD`。
-
-示例日志输出：
-
-```text
-2024-03-20T10:00:00.123456Z  INFO diting: Starting server monitor...
-2024-03-20T10:00:10.234567Z  INFO diting::monitor::network: Network: TCP=45 UDP=12 Total=57 States={"ESTABLISHED": 10, "LISTEN": 5, "TIME_WAIT": 30}
-2024-03-20T10:00:10.234999Z  WARN diting::monitor::cpu: CPU usage high: 85.42%
-```
-
-## 🛠️ 技术栈
-
-*   [sysinfo](https://crates.io/crates/sysinfo): 系统资源信息获取
-*   [netstat2](https://crates.io/crates/netstat2): 网络套接字状态获取
-*   [tracing](https://crates.io/crates/tracing): 结构化日志
-*   [config](https://crates.io/crates/config): 配置管理
-*   [serde](https://crates.io/crates/serde): 序列化/反序列化
-*   [anyhow](https://crates.io/crates/anyhow): 错误处理

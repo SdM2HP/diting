@@ -1,12 +1,15 @@
 use crate::config::Config;
+use crate::monitor::model::ProcessMetrics;
 use sysinfo::System;
 use tracing::warn;
 
 /// 检查单个进程的资源使用情况
 /// 
 /// 遍历所有进程，检查 CPU 和内存占用是否超过阈值
-pub fn check(sys: &System, config: &Config, total_mem_mb: f32) {
+/// 返回 CPU 使用率最高的前 20 个进程
+pub fn check(sys: &System, config: &Config, total_mem_mb: f32) -> Vec<ProcessMetrics> {
     // 进程列表已经在 Monitor::run_once 中刷新
+    let mut metrics = Vec::new();
     
     for (pid, process) in sys.processes() {
         // 获取进程 CPU 使用率 (可能超过 100%，如果是多核)
@@ -48,5 +51,20 @@ pub fn check(sys: &System, config: &Config, total_mem_mb: f32) {
                 mem_percent
             );
         }
+
+        metrics.push(ProcessMetrics {
+            pid: pid.as_u32(),
+            name: name.to_string(),
+            cpu_usage: cpu,
+            mem_usage: process.memory(),
+        });
     }
+
+    // 按 CPU 使用率降序排序，取前 20 个
+    metrics.sort_by(|a, b| b.cpu_usage.partial_cmp(&a.cpu_usage).unwrap_or(std::cmp::Ordering::Equal));
+    if metrics.len() > 20 {
+        metrics.truncate(20);
+    }
+
+    metrics
 }
