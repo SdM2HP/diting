@@ -1,13 +1,20 @@
 # Diting (谛听) - 服务器监控工具
 
-Diting 是一个基于 Rust 编写的轻量级服务器资源监控工具。它能够实时监控服务器的 CPU、内存、磁盘以及进程使用情况，并在资源使用超过预设阈值时记录日志报警。
+Diting 是一个基于 Rust 编写的轻量级服务器资源监控工具。它能够实时监控服务器的 CPU、内存、Swap、磁盘、网络连接以及进程使用情况，并在资源使用超过预设阈值时记录日志报警。
 
 ## ✨ 功能特性
 
 *   **多维度监控**：
     *   **CPU**: 监控全局 CPU 使用率。
-    *   **内存**: 监控物理内存使用率。
+    *   **内存**: 监控物理内存使用率、已用量和剩余量。
+    *   **Swap**: 监控交换分区使用率。
     *   **磁盘**: 监控各个挂载点的磁盘空间使用率。
+    *   **网络**: 
+        *   监控 TCP/UDP 连接总数。
+        *   细粒度统计连接状态（如 LISTEN, ESTABLISHED, TIME_WAIT 等）。
+    *   **系统**:
+        *   监控系统进程总数。
+        *   监控系统打开的文件描述符 (FD) 总数。
     *   **进程**: 识别高 CPU 或高内存占用的具体进程。
 *   **灵活配置**：
     *   支持多种配置文件格式（YAML, JSON, TOML, INI 等）。
@@ -18,7 +25,7 @@ Diting 是一个基于 Rust 编写的轻量级服务器资源监控工具。它�
     *   支持日志文件按天自动轮转（Rolling File Appender）。
     *   同时输出到控制台和文件。
 *   **高性能**：
-    *   基于 `sysinfo` 高效获取系统信息。
+    *   基于 `sysinfo` 和 `netstat2` 高效获取系统信息。
     *   复用系统上下文，最小化资源开销。
 
 ## 📂 目录结构
@@ -34,9 +41,11 @@ diting/
 │   └── monitor/         # 监控核心逻辑
 │       ├── mod.rs       # Monitor 结构体与调度
 │       ├── cpu.rs       # CPU 检查逻辑
-│       ├── memory.rs    # 内存检查逻辑
+│       ├── memory.rs    # 内存和 Swap 检查逻辑
 │       ├── disk.rs      # 磁盘检查逻辑
-│       └── process.rs   # 进程检查逻辑
+│       ├── process.rs   # 单个进程资源检查逻辑
+│       ├── network.rs   # 网络连接状态检查逻辑
+│       └── system.rs    # 系统级指标（进程数、FD）检查逻辑
 └── Cargo.toml           # 项目依赖定义
 ```
 
@@ -72,8 +81,17 @@ cpu_threshold: 80.0
 # 内存使用率报警阈值 (%)
 mem_threshold: 75.0
 
+# Swap 使用率报警阈值 (%)
+swap_threshold: 80.0
+
 # 磁盘使用率报警阈值 (%)
 disk_threshold: 85.0
+
+# 进程总数报警阈值 (0 表示不限制)
+process_count_threshold: 500
+
+# 网络连接数报警阈值 (0 表示不限制)
+net_conn_threshold: 1000
 
 # 检查间隔 (秒)
 interval: 10
@@ -102,13 +120,14 @@ APP_INTERVAL=5 APP_CPU_THRESHOLD=90 cargo run
 
 ```text
 2024-03-20T10:00:00.123456Z  INFO diting: Starting server monitor...
-2024-03-20T10:00:10.234567Z  WARN diting::monitor::cpu: CPU usage high: 85.42%
-2024-03-20T10:00:10.234999Z  WARN diting::monitor::process: Process CPU high: pid=1234 name=stress cpu=80.1%
+2024-03-20T10:00:10.234567Z  INFO diting::monitor::network: Network: TCP=45 UDP=12 Total=57 States={"ESTABLISHED": 10, "LISTEN": 5, "TIME_WAIT": 30}
+2024-03-20T10:00:10.234999Z  WARN diting::monitor::cpu: CPU usage high: 85.42%
 ```
 
 ## 🛠️ 技术栈
 
-*   [sysinfo](https://crates.io/crates/sysinfo): 系统信息获取
+*   [sysinfo](https://crates.io/crates/sysinfo): 系统资源信息获取
+*   [netstat2](https://crates.io/crates/netstat2): 网络套接字状态获取
 *   [tracing](https://crates.io/crates/tracing): 结构化日志
 *   [config](https://crates.io/crates/config): 配置管理
 *   [serde](https://crates.io/crates/serde): 序列化/反序列化

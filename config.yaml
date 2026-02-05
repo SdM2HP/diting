@@ -1,13 +1,22 @@
 # Server Monitoring Configuration
 
 # CPU usage threshold in percentage
-cpu_threshold: 10.0
+cpu_threshold: 80.0
 
 # Memory usage threshold in percentage
-mem_threshold: 10.0
+mem_threshold: 75.0
+
+# Swap usage threshold in percentage
+swap_threshold: 80.0
 
 # Disk usage threshold in percentage
-disk_threshold: 10.0
+disk_threshold: 85.0
+
+# Process count threshold (0 means disabled)
+process_count_threshold: 500
+
+# Network connection count threshold (0 means disabled)
+net_conn_threshold: 1000
 
 # Check interval in seconds
 interval: 10

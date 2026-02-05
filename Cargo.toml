@@ -7,6 +7,7 @@ edition = "2024"
 anyhow = "1.0.100"
 chrono = "0.4.43"
 config = { version = "0.15.19", features = ["yaml", "json", "ini"] }
+netstat2 = "0.11.2"
 serde = { version = "1.0.228", features = ["derive"] }
 sysinfo = "0.38.0"
 tracing = "0.1.44"
